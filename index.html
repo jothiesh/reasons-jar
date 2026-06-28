@@ -6,24 +6,27 @@
 <title>Reasons Jar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; padding:0; min-height:100%; }
-  body { background:#2a1832; }
-  #root { min-height:100vh; }
-  @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
-  @keyframes floatHeart { 0%{transform:translateY(0) scale(.6);opacity:0} 15%{opacity:.8} 100%{transform:translateY(-160px) scale(1.1);opacity:0} }
-  @keyframes noteIn { 0%{transform:translateY(30px) rotate(-3deg) scale(.85);opacity:0} 100%{transform:translateY(0) rotate(-1.2deg) scale(1);opacity:1} }
-  @keyframes shake { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-5deg)} 75%{transform:rotate(5deg)} }
-  @keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
-  @keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
-  @keyframes slideIn { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:translateX(0)} }
-  button { font-family:inherit; transition:transform .15s ease, box-shadow .2s ease, background .2s; cursor:pointer; }
-  button:active { transform:scale(0.95); }
-  input { font-family:inherit; }
-  input::placeholder { color: rgba(255,255,255,0.4); }
-  .skeleton { background:linear-gradient(90deg, rgba(255,255,255,0.06) 25%, rgba(255,255,255,0.14) 37%, rgba(255,255,255,0.06) 63%); background-size:200% 100%; animation:shimmer 1.4s infinite; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;min-height:100%}
+  body{background:#2a1832}
+  #root{min-height:100vh}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes floatHeart{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:.85}100%{transform:translateY(-170px) scale(1.15);opacity:0}}
+  @keyframes noteIn{0%{transform:translateY(30px) rotate(-3deg) scale(.85);opacity:0}100%{transform:translateY(0) rotate(-1.2deg) scale(1);opacity:1}}
+  @keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+  @keyframes slideIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+  @keyframes glowPulse{0%,100%{filter:drop-shadow(0 0 6px rgba(255,122,168,.4))}50%{filter:drop-shadow(0 0 18px rgba(255,122,168,.7))}}
+  button{font-family:inherit;transition:transform .15s ease,box-shadow .2s ease,background .2s;cursor:pointer}
+  button:active{transform:scale(.95)}
+  input,textarea{font-family:inherit}
+  input::placeholder,textarea::placeholder{color:rgba(255,255,255,.4)}
+  .skeleton{background:linear-gradient(90deg,rgba(255,255,255,.06) 25%,rgba(255,255,255,.14) 37%,rgba(255,255,255,.06) 63%);background-size:200% 100%;animation:shimmer 1.4s infinite}
+  ::-webkit-scrollbar{width:8px}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:4px}
 </style>
 </head>
 <body>
@@ -34,191 +37,477 @@
 <script type="text/babel">
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
 
+/* ============================================================
+   AI helpers (Pollinations - free, no key)
+   ============================================================ */
+async function askAIText(prompt, max){
+  const url = "https://text.pollinations.ai/" + encodeURIComponent(prompt) + "?model=openai";
+  const res = await fetch(url);
+  if(!res.ok) throw new Error("ai");
+  let t = (await res.text()).trim().replace(/^["\u201c\u201d']+|["\u201c\u201d']+$/g, "");
+  if(max && t.length > max) t = t.slice(0, max);
+  return t;
+}
 async function askAIList(prompt){
-  const url="https://text.pollinations.ai/"+encodeURIComponent(prompt)+"?model=openai";
-  const res=await fetch(url); if(!res.ok) throw new Error("ai");
-  let t=(await res.text()).trim();
-  return t.split("\n").map(l=>l.replace(/^[\s\-\*\d\.\)]+/,"").replace(/^["\u201c\u201d']+|["\u201c\u201d']+$/g,"").trim()).filter(l=>l.length>5 && l.length<140).slice(0,5);
+  const raw = await askAIText(prompt, 1400);
+  return raw.split("\n")
+    .map(l => l.replace(/^[\s\-\*\d\.\)]+/, "").replace(/^["\u201c\u201d']+|["\u201c\u201d']+$/g, "").trim())
+    .filter(l => l.length > 5 && l.length < 150)
+    .slice(0, 6);
 }
 async function askAIOne(prompt){
-  const url="https://text.pollinations.ai/"+encodeURIComponent(prompt)+"?model=openai";
-  const res=await fetch(url); if(!res.ok) throw new Error("ai");
-  let t=(await res.text()).trim().replace(/^["\u201c\u201d']+|["\u201c\u201d']+$/g,"");
-  return t.split("\n")[0].slice(0,160);
+  const t = await askAIText(prompt, 200);
+  return t.split("\n")[0].slice(0, 170);
 }
 
-const STARTERS=["The way you laugh at your own jokes before finishing them.","How you make ordinary days feel like something worth remembering.","That you remember the little things I mention in passing.","The way you look at me when you think I'm not noticing.","How safe everything feels when you're around."];
-const NOTE_COLORS=["#fff3b0","#ffd6e0","#c8f0d8","#cfe3ff","#ffe0c2","#e6d6ff"];
+/* ============================================================
+   Data
+   ============================================================ */
+const TYPES = {
+  sweet: { label: "Sweet",  emoji: "\uD83D\uDC97", color: "#ff7aa8" },
+  funny: { label: "Funny",  emoji: "\uD83D\uDE04", color: "#ffce54" },
+  deep:  { label: "Deep",   emoji: "\uD83C\uDF0A", color: "#7ab8ff" },
+  little:{ label: "Little things", emoji: "\u2728", color: "#b58cff" }
+};
+const TYPE_KEYS = Object.keys(TYPES);
+const STARTERS = [
+  { t: "The way you laugh at your own jokes before finishing them.", k: "funny" },
+  { t: "How you make ordinary days feel like something worth remembering.", k: "deep" },
+  { t: "That you remember the little things I mention in passing.", k: "little" },
+  { t: "The way you look at me when you think I'm not noticing.", k: "sweet" },
+  { t: "How safe everything feels when you're around.", k: "deep" }
+];
+const NOTE_COLORS = ["#fff3b0","#ffd6e0","#c8f0d8","#cfe3ff","#ffe0c2","#e6d6ff"];
+
+const THEMES = {
+  dusk:   { name: "Dusk",   bg: "radial-gradient(800px 500px at 50% 0%, #5a2d6e 0%, #2a1832 60%)", accent: "#ff5a8a", accent2: "#b06bff" },
+  ocean:  { name: "Ocean",  bg: "radial-gradient(800px 500px at 50% 0%, #1d4e6e 0%, #0e1f33 60%)", accent: "#3ad0c9", accent2: "#4a8dff" },
+  ember:  { name: "Ember",  bg: "radial-gradient(800px 500px at 50% 0%, #6e2d2d 0%, #2a1410 60%)", accent: "#ff8a5a", accent2: "#ffce54" },
+  forest: { name: "Forest", bg: "radial-gradient(800px 500px at 50% 0%, #1f5a3a 0%, #0e2218 60%)", accent: "#5fd38a", accent2: "#b8e34a" }
+};
+const THEME_KEYS = Object.keys(THEMES);
 
 function encode(o){ try { return btoa(encodeURIComponent(JSON.stringify(o))); } catch(e){ return ""; } }
 function decode(s){ try { return JSON.parse(decodeURIComponent(atob(s))); } catch(e){ return null; } }
+function uid(){ return Math.random().toString(36).slice(2, 8); }
+function todayKey(){ const d = new Date(); return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate(); }
+function dayOfYear(){ const d = new Date(); const s = new Date(d.getFullYear(), 0, 0); return Math.floor((d - s) / 86400000); }
 
+/* ============================================================
+   Floating hearts
+   ============================================================ */
 function Hearts(){
-  const hs=useMemo(()=>Array.from({length:5},(_,i)=>({id:i,x:Math.random()*60-30,d:i*0.12,s:14+Math.random()*14})),[]);
-  return hs.map(h=>(<span key={h.id} style={{position:"absolute",left:"50%",bottom:"54%",marginLeft:h.x,fontSize:h.s,color:"#ff7aa8",animation:"floatHeart 1.4s ease-out "+h.d+"s forwards",pointerEvents:"none"}}>{"\u2665"}</span>));
+  const hs = useMemo(() => Array.from({ length: 6 }, (_, i) => ({ id: i, x: Math.random() * 70 - 35, d: i * 0.1, s: 14 + Math.random() * 16 })), []);
+  return hs.map(h => (
+    <span key={h.id} style={{ position: "absolute", left: "50%", bottom: "54%", marginLeft: h.x, fontSize: h.s, color: "#ff7aa8", animation: "floatHeart 1.5s ease-out " + h.d + "s forwards", pointerEvents: "none" }}>{"\u2665"}</span>
+  ));
 }
 
-const pill={padding:"10px 18px",borderRadius:22,border:"1px solid rgba(255,255,255,0.22)",background:"rgba(255,255,255,0.08)",color:"#fbeefb",fontSize:13,fontWeight:700};
-const cta={padding:"15px 30px",borderRadius:30,border:"none",background:"linear-gradient(135deg,#ff5a8a,#b06bff)",color:"#fff",fontSize:16,fontWeight:800,boxShadow:"0 12px 30px rgba(255,90,138,0.4)"};
-function Toast({msg}){ return <div style={{position:"fixed",top:22,left:"50%",transform:"translateX(-50%)",background:"rgba(0,0,0,0.82)",color:"#fff",padding:"10px 20px",borderRadius:20,fontSize:14,fontWeight:600,zIndex:60}}>{msg}</div>; }
+/* ============================================================
+   The jar SVG
+   ============================================================ */
+function Jar({ fill, shaking, accent, onClick }){
+  // fill 0..1 controls how many notes show
+  const count = Math.min(14, Math.max(3, Math.round(fill * 14)));
+  const notes = useMemo(() => Array.from({ length: count }, (_, i) => ({
+    x: 48 + (i % 4) * 13 + (Math.random() * 4 - 2),
+    y: 132 - Math.floor(i / 4) * 13 - (Math.random() * 3),
+    r: Math.random() * 24 - 12,
+    c: NOTE_COLORS[i % NOTE_COLORS.length]
+  })), [count]);
+  return (
+    <button onClick={onClick} aria-label="Draw a reason" style={{ background: "none", border: "none", cursor: "pointer", animation: shaking ? "shake .42s ease" : "bob 3.5s ease-in-out infinite" }}>
+      <svg width="160" height="184" viewBox="0 0 160 184">
+        <ellipse cx="80" cy="172" rx="52" ry="9" fill="rgba(0,0,0,0.25)" />
+        <rect x="60" y="14" width="40" height="15" rx="4" fill="#caa46a" />
+        <rect x="53" y="25" width="54" height="10" rx="3" fill="#b8895a" />
+        <path d="M42 40 Q42 34 49 34 L111 34 Q118 34 118 40 L122 148 Q122 164 106 164 L54 164 Q38 164 38 148 Z"
+          fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.42)" strokeWidth="2" />
+        <path d="M47 42 L54 42 L49 158 L44 150 Z" fill="rgba(255,255,255,0.25)" />
+        <g opacity="0.96">
+          {notes.map((n, i) => (
+            <rect key={i} x={n.x} y={n.y} width="18" height="14" rx="2" fill={n.c} transform={"rotate(" + n.r + " " + (n.x + 9) + " " + (n.y + 7) + ")"} />
+          ))}
+        </g>
+        <ellipse cx="66" cy="64" rx="11" ry="22" fill="rgba(255,255,255,0.18)" />
+      </svg>
+    </button>
+  );
+}
 
+/* ============================================================
+   Shared bits
+   ============================================================ */
+const serif = { fontFamily: "'Fraunces',serif" };
+const hand = { fontFamily: "'Caveat',cursive" };
+function Toast({ msg }){
+  return <div style={{ position: "fixed", top: 22, left: "50%", transform: "translateX(-50%)", background: "rgba(0,0,0,0.82)", color: "#fff", padding: "10px 20px", borderRadius: 20, fontSize: 14, fontWeight: 600, zIndex: 90 }}>{msg}</div>;
+}
+
+/* ============================================================
+   Main app
+   ============================================================ */
 function App(){
-  const initial=useMemo(()=>{ try{ const h=window.location.hash.replace(/^#/,""); if(h){ const c=decode(h); if(c&&c.reasons) return c; } }catch(e){}
-    return { title:"Reasons I love you", name:"", reasons:[...STARTERS] }; },[]);
-  const [state,setState]=useState(initial);
-  const [view,setView]=useState("jar");
-  const [current,setCurrent]=useState(null);
-  const [animKey,setAnimKey]=useState(0);
-  const [popHearts,setPopHearts]=useState(0);
-  const [shaking,setShaking]=useState(false);
-  const [text,setText]=useState("");
-  const [toast,setToast]=useState("");
-  const [seen,setSeen]=useState([]);
-  const [suggestions,setSuggestions]=useState([]);
-  const [loadingSug,setLoadingSug]=useState(false);
-  const [polishing,setPolishing]=useState(false);
-  const firstLoad=useRef(true);
+  const initial = useMemo(() => {
+    try { const h = window.location.hash.replace(/^#/, ""); if(h){ const c = decode(h); if(c && c.reasons) return c; } } catch(e){}
+    return { title: "Reasons I love you", name: "", theme: "dusk", reasons: STARTERS.map(s => ({ id: uid(), text: s.t, k: s.k })) };
+  }, []);
 
-  useEffect(()=>{ if(firstLoad.current){ firstLoad.current=false; return; } try{ window.history.replaceState(null,"","#"+encode(state)); }catch(e){} },[state]);
-  const flash=(m)=>{ setToast(m); setTimeout(()=>setToast(""),1600); };
+  const [state, setState] = useState(initial);
+  const [view, setView] = useState("jar");       // jar | manage | history | letter
+  const [current, setCurrent] = useState(null);
+  const [animKey, setAnimKey] = useState(0);
+  const [popHearts, setPopHearts] = useState(0);
+  const [shaking, setShaking] = useState(false);
+  const [seen, setSeen] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [favorites, setFavorites] = useState([]);
+  const [streak, setStreak] = useState({ count: 0, last: "" });
+  const [toast, setToast] = useState("");
 
-  const draw=()=>{
-    const pool=state.reasons; if(pool.length===0){ flash("Add a few reasons first \uD83D\uDC9b"); return; }
-    setShaking(true); setTimeout(()=>setShaking(false),420);
-    let avail=pool.filter(r=>!seen.includes(r)); if(avail.length===0){ avail=pool; setSeen([]); }
-    const pick=avail[Math.floor(Math.random()*avail.length)]; setSeen(s=>[...s,pick]);
-    setTimeout(()=>{ setCurrent({text:pick,color:NOTE_COLORS[Math.floor(Math.random()*NOTE_COLORS.length)]}); setAnimKey(k=>k+1); setPopHearts(p=>p+1); },300);
-  };
+  // manage form
+  const [text, setText] = useState("");
+  const [addKind, setAddKind] = useState("sweet");
+  const [filterKind, setFilterKind] = useState("all");
 
-  const add=()=>{ if(!text.trim()) return; setState(s=>({...s,reasons:[text.trim(),...s.reasons]})); setText(""); flash("Added to the jar \uD83D\uDC8c"); };
-  const addText=(t)=>{ setState(s=>({...s,reasons:[t,...s.reasons]})); };
-  const remove=(i)=>setState(s=>({...s,reasons:s.reasons.filter((_,idx)=>idx!==i)}));
+  // AI state
+  const [suggestions, setSuggestions] = useState([]);
+  const [loadingSug, setLoadingSug] = useState(false);
+  const [sugKind, setSugKind] = useState("sweet");
+  const [polishing, setPolishing] = useState(false);
+  const [letter, setLetter] = useState("");
+  const [loadingLetter, setLoadingLetter] = useState(false);
 
+  const firstLoad = useRef(true);
+  useEffect(() => {
+    if(firstLoad.current){ firstLoad.current = false; return; }
+    try { window.history.replaceState(null, "", "#" + encode(state)); } catch(e){}
+  }, [state]);
+
+  const flash = (m) => { setToast(m); setTimeout(() => setToast(""), 1600); };
+  const theme = THEMES[state.theme] || THEMES.dusk;
   const who = state.name && state.name.trim() ? state.name.trim() : "my partner";
 
-  const suggest=useCallback(async()=>{
+  /* ---- daily reason (deterministic per day) ---- */
+  const dailyReason = useMemo(() => {
+    if(state.reasons.length === 0) return null;
+    return state.reasons[dayOfYear() % state.reasons.length];
+  }, [state.reasons]);
+
+  /* ---- draw ---- */
+  const draw = () => {
+    const pool = state.reasons;
+    if(pool.length === 0){ flash("Add a few reasons first \uD83D\uDC9b"); return; }
+    setShaking(true); setTimeout(() => setShaking(false), 420);
+    let avail = pool.filter(r => !seen.includes(r.id));
+    if(avail.length === 0){ avail = pool; setSeen([]); }
+    const pick = avail[Math.floor(Math.random() * avail.length)];
+    setSeen(s => [...s, pick.id]);
+    setTimeout(() => {
+      const note = { id: pick.id, text: pick.text, k: pick.k, color: NOTE_COLORS[Math.floor(Math.random() * NOTE_COLORS.length)] };
+      setCurrent(note);
+      setAnimKey(k => k + 1);
+      setPopHearts(p => p + 1);
+      setHistory(h => [{ ...note, at: Date.now(), hid: uid() }, ...h].slice(0, 60));
+      // streak
+      const tk = todayKey();
+      setStreak(prev => {
+        if(prev.last === tk) return prev;
+        const y = new Date(); y.setDate(y.getDate() - 1);
+        const yk = y.getFullYear() + "-" + (y.getMonth()+1) + "-" + y.getDate();
+        const cont = prev.last === yk;
+        return { count: cont ? prev.count + 1 : 1, last: tk };
+      });
+    }, 300);
+  };
+
+  /* ---- add / edit reasons ---- */
+  const add = () => {
+    if(!text.trim()) return;
+    setState(s => ({ ...s, reasons: [{ id: uid(), text: text.trim(), k: addKind }, ...s.reasons] }));
+    setText(""); flash("Added to the jar \uD83D\uDC8c");
+  };
+  const addText = (t, k) => setState(s => ({ ...s, reasons: [{ id: uid(), text: t, k: k || "sweet" }, ...s.reasons] }));
+  const remove = (id) => setState(s => ({ ...s, reasons: s.reasons.filter(r => r.id !== id) }));
+
+  const toggleFav = (note) => {
+    setFavorites(f => f.find(x => x.id === note.id && x.text === note.text) ? f.filter(x => !(x.id === note.id && x.text === note.text)) : [{ id: note.id, text: note.text, k: note.k }, ...f]);
+  };
+  const isFav = (note) => note && favorites.some(x => x.text === note.text);
+
+  /* ---- AI: suggest reasons ---- */
+  const suggest = useCallback(async () => {
     setLoadingSug(true); setSuggestions([]);
-    const have=state.reasons.slice(0,8).join("; ");
-    const prompt="Write 5 short, heartfelt, specific reasons someone might love their partner"+(state.name?(" named "+state.name):"")+". Make them warm and personal, like little notes. Avoid repeating: "+have+". Return ONLY a plain list, one reason per line, each under 18 words, no numbering.";
-    try{ const list=await askAIList(prompt); setSuggestions(list.length?list:fallback()); }
-    catch(e){ setSuggestions(fallback()); } finally{ setLoadingSug(false); }
-  },[state]);
-  function fallback(){ return ["The quiet way you take care of people without being asked.","How you make me feel like home is a person, not a place.","That you always find the bright side, even on hard days.","The little hum you do when you're happy and don't notice.","How you remember exactly how I like things."]; }
+    const have = state.reasons.slice(0, 8).map(r => r.text).join("; ");
+    const tone = { sweet: "sweet and tender", funny: "funny and playful", deep: "deep and meaningful", little: "about small everyday little things" }[sugKind];
+    const prompt = "Write 5 short, " + tone + " reasons someone might love their partner" + (state.name ? (" named " + state.name) : "") + ". Make them warm and specific, like little notes. Avoid repeating: " + have + ". Return ONLY a plain list, one reason per line, each under 18 words, no numbering.";
+    try { const list = await askAIList(prompt); setSuggestions(list.length ? list : fb(sugKind)); }
+    catch(e){ setSuggestions(fb(sugKind)); }
+    finally { setLoadingSug(false); }
+  }, [state, sugKind]);
+  function fb(k){
+    const f = {
+      sweet: ["The quiet way you take care of people without being asked.","How you make me feel like home is a person, not a place.","The little hum you do when you're happy and don't notice.","How your hand always finds mine without looking.","The way you say my name when you're half asleep."],
+      funny: ["How you narrate the dog's inner thoughts in a silly voice.","That you lose every argument with the GPS and still trust it.","How you 'organize' by making a bigger, neater pile.","The face you make at the first bite of good food.","How you dance like nobody's watching, badly, proudly."],
+      deep: ["That you always find the bright side, even on hard days.","How you make me want to be a softer, braver person.","The way you listen like what I say actually matters.","How you turned 'me' into 'us' without me even noticing.","That loving you feels less like falling and more like landing."],
+      little: ["How you remember exactly how I take my coffee.","The way you save me the last bite without a word.","How you text me things that made you think of me.","That you warm up my side of the bed first.","How you notice when I'm quiet before I say anything."]
+    };
+    return f[k] || f.sweet;
+  }
 
-  const polish=useCallback(async()=>{
-    if(!text.trim()) { flash("Type a few words first \u270d\uFE0F"); return; }
+  /* ---- AI: polish ---- */
+  const polish = useCallback(async () => {
+    if(!text.trim()){ flash("Type a few words first \u270d\uFE0F"); return; }
     setPolishing(true);
-    const prompt="Rewrite this into one warm, heartfelt reason to love someone, keeping the original meaning, under 18 words, no quotes: "+text.trim();
-    try{ const t=await askAIOne(prompt); if(t) setText(t); }
-    catch(e){ flash("Couldn't reach AI, kept your words"); } finally{ setPolishing(false); }
-  },[text]);
+    const prompt = "Rewrite this into one warm, heartfelt reason to love someone, keep the original meaning, under 18 words, no quotes: " + text.trim();
+    try { const t = await askAIOne(prompt); if(t) setText(t); }
+    catch(e){ flash("Couldn't reach AI, kept your words"); }
+    finally { setPolishing(false); }
+  }, [text]);
 
-  const shareUrl=useMemo(()=>{ try{ return window.location.origin+window.location.pathname+"#"+encode(state); }catch(e){ return ""; } },[state]);
-  const copy=useCallback(async()=>{ try{ await navigator.clipboard.writeText(shareUrl); flash("Link copied \u2713 send the jar to them"); }catch(e){ flash("Long-press the address bar to copy"); } },[shareUrl]);
+  /* ---- AI: love letter from reasons ---- */
+  const writeLetter = useCallback(async () => {
+    setLoadingLetter(true); setLetter("");
+    const picks = state.reasons.slice(0, 8).map(r => r.text).join("; ");
+    const prompt = "Using these reasons someone loves their partner" + (state.name ? (" named " + state.name) : "") + ": " + picks + " — write a short, warm, original love letter (about 90-120 words) that weaves a few of them together naturally. Sound sincere and human, not flowery or clichd. Start with 'Dear " + who + ",' and end with a simple sign-off line.";
+    try { const t = await askAIText(prompt, 900); setLetter(t); }
+    catch(e){ setLetter("Dear " + who + ",\n\nI keep a jar of reasons I love you, and lately it overflows. It's the small things, the way you notice when I go quiet, the way home stopped being a place and started being you. Even the silly stuff, the bad dancing, the running commentary, somehow it all adds up to the best part of my every day.\n\nThank you for being exactly, wonderfully you.\n\nAlways yours."); }
+    finally { setLoadingLetter(false); }
+  }, [state, who]);
 
-  const wrap={minHeight:"100vh",background:"radial-gradient(800px 500px at 50% 0%, #5a2d6e 0%, #2a1832 60%)",color:"#fbeefb",fontFamily:"'Nunito',sans-serif",padding:"clamp(20px,5vw,44px) 18px",display:"flex",flexDirection:"column",alignItems:"center"};
-  const serif={fontFamily:"'Fraunces',serif"}; const hand={fontFamily:"'Caveat',cursive"};
+  /* ---- share ---- */
+  const shareUrl = useMemo(() => { try { return window.location.origin + window.location.pathname + "#" + encode(state); } catch(e){ return ""; } }, [state]);
+  const copy = useCallback(async () => { try { await navigator.clipboard.writeText(shareUrl); flash("Link copied \u2713 send the jar to them"); } catch(e){ flash("Long-press the address bar to copy"); } }, [shareUrl]);
+  const shareNote = (txt) => { const t = "\u201c" + txt + "\u201d\n\n(from your reasons jar: " + shareUrl + ")"; window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank"); };
 
-  if(view==="manage"){
+  const counts = useMemo(() => {
+    const m = {}; TYPE_KEYS.forEach(k => m[k] = 0);
+    state.reasons.forEach(r => { m[r.k] = (m[r.k] || 0) + 1; });
+    return m;
+  }, [state.reasons]);
+
+  const visibleReasons = state.reasons.filter(r => filterKind === "all" ? true : r.k === filterKind);
+
+  /* ---- styles ---- */
+  const wrap = { minHeight: "100vh", background: theme.bg, color: "#fbeefb", fontFamily: "'Nunito',sans-serif", padding: "clamp(20px,5vw,44px) 18px", display: "flex", flexDirection: "column", alignItems: "center", transition: "background .6s ease" };
+  const pill = { padding: "10px 18px", borderRadius: 22, border: "1px solid rgba(255,255,255,0.22)", background: "rgba(255,255,255,0.08)", color: "#fbeefb", fontSize: 13, fontWeight: 700 };
+  const cta = { padding: "15px 30px", borderRadius: 30, border: "none", background: "linear-gradient(135deg," + theme.accent + "," + theme.accent2 + ")", color: "#fff", fontSize: 16, fontWeight: 800, boxShadow: "0 12px 30px " + theme.accent + "66" };
+  const inp = { width: "100%", padding: "13px 15px", borderRadius: 14, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.08)", color: "#fff", fontSize: 15, outline: "none" };
+
+  /* ===================== MANAGE VIEW ===================== */
+  if(view === "manage"){
     return (
       <div style={wrap}>
-        <div style={{width:"100%",maxWidth:480,animation:"fadeUp .4s ease"}}>
-          <h1 style={Object.assign({},serif,{textAlign:"center",fontSize:26,fontWeight:600,margin:"4px 0 4px"})}>Fill the jar</h1>
-          <p style={{textAlign:"center",opacity:0.65,fontSize:14,margin:"0 0 18px"}}>{state.reasons.length} reasons inside</p>
+        <div style={{ width: "100%", maxWidth: 500, animation: "fadeUp .4s ease" }}>
+          <h1 style={Object.assign({}, serif, { textAlign: "center", fontSize: 26, fontWeight: 600, margin: "4px 0 4px" })}>Fill the jar</h1>
+          <p style={{ textAlign: "center", opacity: 0.65, fontSize: 14, margin: "0 0 18px" }}>{state.reasons.length} reasons inside</p>
 
-          <input value={state.name} onChange={e=>setState(s=>({...s,name:e.target.value}))} placeholder="Their name (optional, helps the AI)" style={{width:"100%",padding:"12px 14px",borderRadius:13,border:"1px solid rgba(255,255,255,0.18)",background:"rgba(255,255,255,0.08)",color:"#fff",fontSize:14,outline:"none",marginBottom:14}}/>
+          <input value={state.name} onChange={e => setState(s => ({ ...s, name: e.target.value }))} placeholder="Their name (optional, helps the AI)" style={{ ...inp, marginBottom: 14 }} />
 
-          <div style={{display:"flex",gap:8,marginBottom:10}}>
-            <input value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==="Enter"&&add()} placeholder="Write a reason..." style={{flex:1,padding:"13px 15px",borderRadius:14,border:"1px solid rgba(255,255,255,0.18)",background:"rgba(255,255,255,0.08)",color:"#fff",fontSize:15,outline:"none"}}/>
-            <button onClick={add} style={{padding:"0 20px",borderRadius:14,border:"none",background:"#ff5a8a",color:"#fff",fontWeight:800,fontSize:15}}>Add</button>
+          {/* type picker for new reason */}
+          <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 10 }}>
+            {TYPE_KEYS.map(k => (
+              <button key={k} onClick={() => setAddKind(k)} style={{ padding: "7px 12px", borderRadius: 14, fontSize: 13, fontWeight: 700, border: addKind === k ? "2px solid " + TYPES[k].color : "1px solid rgba(255,255,255,0.18)", background: addKind === k ? TYPES[k].color + "22" : "rgba(255,255,255,0.05)", color: "#fff" }}>{TYPES[k].emoji} {TYPES[k].label}</button>
+            ))}
           </div>
-          <button onClick={polish} disabled={polishing} style={Object.assign({},pill,{width:"100%",marginBottom:18,background:"linear-gradient(135deg,#ff5a8a22,#b06bff22)",opacity:polishing?0.6:1})}>{polishing?"Polishing...":"\u2728 Make my words sweeter"}</button>
+
+          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <input value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === "Enter" && add()} placeholder="Write a reason..." style={{ ...inp, flex: 1 }} />
+            <button onClick={add} style={{ padding: "0 20px", borderRadius: 14, border: "none", background: theme.accent, color: "#fff", fontWeight: 800, fontSize: 15 }}>Add</button>
+          </div>
+          <button onClick={polish} disabled={polishing} style={{ ...pill, width: "100%", marginBottom: 18, opacity: polishing ? 0.6 : 1 }}>{polishing ? "Polishing..." : "\u2728 Make my words sweeter"}</button>
 
           {/* AI suggestions */}
-          <button onClick={suggest} disabled={loadingSug} style={Object.assign({},cta,{width:"100%",fontSize:15,padding:"13px",marginBottom:12,opacity:loadingSug?0.6:1})}>{loadingSug?"Thinking...":"\u2728 Suggest reasons for me"}</button>
-          {loadingSug && <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:14}}>{[1,2,3].map(i=><div key={i} className="skeleton" style={{height:44,borderRadius:12}}/>)}</div>}
-          {!loadingSug && suggestions.length>0 && (
-            <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:16}}>
-              {suggestions.map((s,i)=>(
-                <div key={i} style={{display:"flex",alignItems:"center",gap:10,background:"rgba(255,255,255,0.07)",borderRadius:13,padding:"11px 13px",animation:"slideIn .3s ease "+(i*0.05)+"s both"}}>
-                  <span style={{flex:1,fontSize:14,lineHeight:1.4}}>{s}</span>
-                  <button onClick={()=>{ addText(s); setSuggestions(p=>p.filter((_,idx)=>idx!==i)); flash("Added \uD83D\uDC8c"); }} style={{padding:"6px 12px",borderRadius:12,border:"none",background:"#ff5a8a",color:"#fff",fontWeight:800,fontSize:13}}>+ Add</button>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+            {TYPE_KEYS.map(k => (
+              <button key={k} onClick={() => setSugKind(k)} style={{ padding: "5px 11px", borderRadius: 13, fontSize: 12, fontWeight: 700, border: sugKind === k ? "2px solid " + TYPES[k].color : "1px solid rgba(255,255,255,0.18)", background: sugKind === k ? TYPES[k].color + "22" : "rgba(255,255,255,0.05)", color: "#fff" }}>{TYPES[k].emoji}</button>
+            ))}
+          </div>
+          <button onClick={suggest} disabled={loadingSug} style={{ ...cta, width: "100%", fontSize: 15, padding: "13px", marginBottom: 12, opacity: loadingSug ? 0.6 : 1 }}>{loadingSug ? "Thinking..." : "\u2728 Suggest " + TYPES[sugKind].label.toLowerCase() + " reasons"}</button>
+          {loadingSug && <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>{[1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 44, borderRadius: 12 }} />)}</div>}
+          {!loadingSug && suggestions.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
+              {suggestions.map((s, i) => (
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.07)", borderRadius: 13, padding: "11px 13px", animation: "slideIn .3s ease " + (i * 0.05) + "s both" }}>
+                  <span style={{ flex: 1, fontSize: 14, lineHeight: 1.4 }}>{s}</span>
+                  <button onClick={() => { addText(s, sugKind); setSuggestions(p => p.filter((_, idx) => idx !== i)); flash("Added \uD83D\uDC8c"); }} style={{ padding: "6px 12px", borderRadius: 12, border: "none", background: theme.accent, color: "#fff", fontWeight: 800, fontSize: 13 }}>+ Add</button>
                 </div>
               ))}
             </div>
           )}
 
-          <div style={{display:"flex",flexDirection:"column",gap:9,maxHeight:"38vh",overflowY:"auto"}}>
-            {state.reasons.map((r,i)=>(
-              <div key={i} style={{display:"flex",alignItems:"center",gap:10,background:"rgba(255,255,255,0.05)",borderRadius:13,padding:"12px 14px"}}>
-                <span style={{flex:1,fontSize:14,lineHeight:1.4}}>{r}</span>
-                <button onClick={()=>remove(i)} style={{background:"none",border:"none",color:"#d49ac4",fontSize:18,cursor:"pointer"}}>{"\u00d7"}</button>
+          {/* filter + existing list */}
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+            {["all", ...TYPE_KEYS].map(k => {
+              const on = filterKind === k;
+              const label = k === "all" ? "All (" + state.reasons.length + ")" : TYPES[k].emoji + " " + counts[k];
+              return <button key={k} onClick={() => setFilterKind(k)} style={{ padding: "6px 12px", borderRadius: 13, fontSize: 12, fontWeight: 700, border: "1px solid " + (on ? "#fff" : "rgba(255,255,255,0.18)"), background: on ? "rgba(255,255,255,0.15)" : "transparent", color: "#fff" }}>{label}</button>;
+            })}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 9, maxHeight: "34vh", overflowY: "auto" }}>
+            {visibleReasons.map(r => (
+              <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.05)", borderRadius: 13, padding: "12px 14px", borderLeft: "3px solid " + (TYPES[r.k] || TYPES.sweet).color }}>
+                <span style={{ flex: 1, fontSize: 14, lineHeight: 1.4 }}>{r.text}</span>
+                <button onClick={() => remove(r.id)} style={{ background: "none", border: "none", color: "#d49ac4", fontSize: 18, cursor: "pointer" }}>{"\u00d7"}</button>
               </div>
             ))}
-            {state.reasons.length===0 && <div style={{textAlign:"center",opacity:0.5,padding:"20px 0"}}>The jar is empty, add your first reason.</div>}
+            {visibleReasons.length === 0 && <div style={{ textAlign: "center", opacity: 0.5, padding: "20px 0" }}>Nothing here yet.</div>}
           </div>
 
-          <div style={{display:"flex",gap:10,justifyContent:"center",marginTop:20,flexWrap:"wrap"}}>
-            <button onClick={()=>setView("jar")} style={pill}>Back to jar</button>
-            <button onClick={copy} style={Object.assign({},pill,{background:"#ff5a8a",border:"none",color:"#fff"})}>Copy & share</button>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 20, flexWrap: "wrap" }}>
+            <button onClick={() => setView("jar")} style={pill}>Back to jar</button>
+            <button onClick={copy} style={Object.assign({}, pill, { background: theme.accent, border: "none", color: "#fff" })}>Copy &amp; share</button>
           </div>
         </div>
-        {toast && <Toast msg={toast}/>}
+        {toast && <Toast msg={toast} />}
       </div>
     );
   }
 
+  /* ===================== HISTORY VIEW ===================== */
+  if(view === "history"){
+    return (
+      <div style={wrap}>
+        <div style={{ width: "100%", maxWidth: 500, animation: "fadeUp .4s ease" }}>
+          <h1 style={Object.assign({}, serif, { textAlign: "center", fontSize: 26, fontWeight: 600, margin: "4px 0 4px" })}>What you've drawn</h1>
+          <p style={{ textAlign: "center", opacity: 0.65, fontSize: 14, margin: "0 0 18px" }}>{"\uD83D\uDD25"} {streak.count}-day streak &middot; {history.length} pulls</p>
+
+          {favorites.length > 0 && (
+            <>
+              <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 8, opacity: 0.85 }}>{"\u2665"} Favorites</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
+                {favorites.map((f, i) => (
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.07)", borderRadius: 13, padding: "11px 13px" }}>
+                    <span style={{ flex: 1, fontSize: 14, lineHeight: 1.4 }}>{f.text}</span>
+                    <button onClick={() => shareNote(f.text)} style={{ ...pill, padding: "5px 10px", fontSize: 12 }}>Send</button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 8, opacity: 0.85 }}>Recent pulls</div>
+          {history.length === 0 ? (
+            <p style={{ opacity: 0.6, fontSize: 14 }}>Pull a few reasons and they'll show up here.</p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {history.map(h => (
+                <div key={h.hid} style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.05)", borderRadius: 13, padding: "11px 13px" }}>
+                  <span style={{ flex: 1, fontSize: 14, lineHeight: 1.4 }}>{h.text}</span>
+                  <span style={{ fontSize: 11, opacity: 0.45 }}>{new Date(h.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 20 }}>
+            <button onClick={() => setView("jar")} style={pill}>Back to jar</button>
+          </div>
+        </div>
+        {toast && <Toast msg={toast} />}
+      </div>
+    );
+  }
+
+  /* ===================== LETTER VIEW ===================== */
+  if(view === "letter"){
+    return (
+      <div style={wrap}>
+        <div style={{ width: "100%", maxWidth: 500, animation: "fadeUp .4s ease" }}>
+          <h1 style={Object.assign({}, serif, { textAlign: "center", fontSize: 26, fontWeight: 600, margin: "4px 0 4px" })}>A letter from the jar</h1>
+          <p style={{ textAlign: "center", opacity: 0.65, fontSize: 14, margin: "0 0 18px" }}>AI weaves your reasons into a love note.</p>
+
+          <div style={{ background: "#fff8ec", color: "#3a2a24", borderRadius: 16, padding: "24px 22px", minHeight: 220, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", marginBottom: 16 }}>
+            {loadingLetter ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {[95, 88, 92, 70, 84, 50].map((w, i) => <div key={i} className="skeleton" style={{ height: 12, borderRadius: 6, width: w + "%", background: "linear-gradient(90deg,#efe4d6 25%,#f7eee2 37%,#efe4d6 63%)", backgroundSize: "200% 100%" }} />)}
+              </div>
+            ) : letter ? (
+              <p style={Object.assign({}, hand, { margin: 0, fontSize: 23, lineHeight: 1.5, whiteSpace: "pre-wrap" })}>{letter}</p>
+            ) : (
+              <p style={{ margin: 0, opacity: 0.6, fontSize: 15 }}>Tap below and AI will write a short love letter using the reasons in your jar.</p>
+            )}
+          </div>
+
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+            <button onClick={writeLetter} disabled={loadingLetter} style={Object.assign({}, cta, { opacity: loadingLetter ? 0.6 : 1 })}>{letter ? "Write another" : "Write the letter"} {"\u2728"}</button>
+            {letter && !loadingLetter && <button onClick={() => { navigator.clipboard.writeText(letter); flash("Letter copied \u2713"); }} style={pill}>Copy</button>}
+            {letter && !loadingLetter && <button onClick={() => shareNote(letter)} style={pill}>Send</button>}
+          </div>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 14 }}>
+            <button onClick={() => setView("jar")} style={pill}>Back to jar</button>
+          </div>
+        </div>
+        {toast && <Toast msg={toast} />}
+      </div>
+    );
+  }
+
+  /* ===================== JAR VIEW ===================== */
   return (
     <div style={wrap}>
-      <div style={{width:"100%",maxWidth:460,textAlign:"center",animation:"fadeUp .4s ease"}}>
-        <h1 style={Object.assign({},serif,{fontSize:30,fontWeight:600,margin:"6px 0 2px"})}>{state.title}</h1>
-        <p style={{opacity:0.65,fontSize:14,margin:"0 0 8px"}}>Tap the jar for a little reminder.</p>
+      <div style={{ width: "100%", maxWidth: 470, textAlign: "center", animation: "fadeUp .4s ease" }}>
+        <h1 style={Object.assign({}, serif, { fontSize: 30, fontWeight: 600, margin: "6px 0 2px" })}>{state.title}</h1>
+        <p style={{ opacity: 0.65, fontSize: 14, margin: "0 0 6px" }}>Tap the jar for a little reminder.</p>
+        {streak.count > 1 && <p style={{ fontSize: 13, margin: "0 0 6px", color: theme.accent2 }}>{"\uD83D\uDD25"} {streak.count} days in a row</p>}
 
-        <div style={{minHeight:200,display:"flex",alignItems:"center",justifyContent:"center",margin:"10px 0 4px",position:"relative"}}>
+        {/* daily reason chip */}
+        {dailyReason && (
+          <div style={{ display: "inline-block", background: "rgba(255,255,255,0.08)", borderRadius: 16, padding: "8px 14px", fontSize: 13, margin: "2px 0 4px", maxWidth: 360 }}>
+            <span style={{ opacity: 0.6 }}>Today's reason: </span><span style={{ fontWeight: 600 }}>{dailyReason.text}</span>
+          </div>
+        )}
+
+        {/* the note */}
+        <div style={{ minHeight: 200, display: "flex", alignItems: "center", justifyContent: "center", margin: "8px 0 4px", position: "relative" }}>
           {current ? (
-            <div key={animKey} style={{maxWidth:340,background:current.color,color:"#3a2a24",borderRadius:14,padding:"26px 24px",boxShadow:"0 16px 40px rgba(0,0,0,0.35)",transform:"rotate(-1.2deg)",animation:"noteIn .5s cubic-bezier(.2,.9,.3,1.3)"}}>
-              <div style={{fontSize:22,marginBottom:8}}>{"\uD83D\uDC9B"}</div>
-              <p style={Object.assign({},hand,{margin:0,fontSize:26,lineHeight:1.3,fontWeight:600})}>{current.text}</p>
+            <div key={animKey} style={{ maxWidth: 350, background: current.color, color: "#3a2a24", borderRadius: 14, padding: "26px 24px", boxShadow: "0 16px 40px rgba(0,0,0,0.35)", transform: "rotate(-1.2deg)", animation: "noteIn .5s cubic-bezier(.2,.9,.3,1.3)", position: "relative" }}>
+              <div style={{ position: "absolute", top: 10, right: 14, fontSize: 12, opacity: 0.5 }}>{(TYPES[current.k] || TYPES.sweet).emoji}</div>
+              <div style={{ fontSize: 22, marginBottom: 8 }}>{"\uD83D\uDC9B"}</div>
+              <p style={Object.assign({}, hand, { margin: 0, fontSize: 27, lineHeight: 1.3, fontWeight: 600 })}>{current.text}</p>
             </div>
-          ) : (<p style={{opacity:0.5,fontSize:15,maxWidth:280}}>Your reason will appear here.</p>)}
+          ) : (<p style={{ opacity: 0.5, fontSize: 15, maxWidth: 280 }}>Your reason will appear here.</p>)}
         </div>
 
-        <div style={{position:"relative",display:"inline-block",margin:"6px 0 18px"}}>
-          {popHearts>0 && <Hearts key={popHearts}/>}
-          <button onClick={draw} aria-label="Draw a reason" style={{background:"none",border:"none",cursor:"pointer",animation:shaking?"shake .42s ease":"bob 3.5s ease-in-out infinite"}}>
-            <svg width="150" height="170" viewBox="0 0 150 170">
-              <ellipse cx="75" cy="158" rx="48" ry="8" fill="rgba(0,0,0,0.25)"/>
-              <rect x="56" y="14" width="38" height="14" rx="4" fill="#caa46a"/>
-              <rect x="50" y="24" width="50" height="9" rx="3" fill="#b8895a"/>
-              <path d="M40 38 Q40 33 46 33 L104 33 Q110 33 110 38 L114 138 Q114 152 100 152 L50 152 Q36 152 36 138 Z" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.4)" strokeWidth="2"/>
-              <path d="M44 40 L50 40 L46 148 L42 140 Z" fill="rgba(255,255,255,0.25)"/>
-              <g opacity="0.95">
-                <rect x="52" y="120" width="20" height="16" rx="2" fill="#fff3b0" transform="rotate(-12 62 128)"/>
-                <rect x="78" y="118" width="20" height="16" rx="2" fill="#ffd6e0" transform="rotate(10 88 126)"/>
-                <rect x="60" y="104" width="20" height="16" rx="2" fill="#c8f0d8" transform="rotate(6 70 112)"/>
-                <rect x="80" y="100" width="18" height="15" rx="2" fill="#cfe3ff" transform="rotate(-8 89 107)"/>
-                <rect x="50" y="92" width="18" height="14" rx="2" fill="#ffe0c2" transform="rotate(14 59 99)"/>
-                <rect x="70" y="84" width="18" height="14" rx="2" fill="#e6d6ff" transform="rotate(-5 79 91)"/>
-              </g>
-              <ellipse cx="62" cy="60" rx="10" ry="20" fill="rgba(255,255,255,0.18)"/>
-            </svg>
-          </button>
-          <div style={{fontSize:13,opacity:0.6,marginTop:-6}}>{state.reasons.length} reasons inside</div>
+        {/* note actions */}
+        {current && (
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", marginBottom: 10, flexWrap: "wrap" }}>
+            <button onClick={() => toggleFav(current)} style={{ ...pill, padding: "8px 14px", color: isFav(current) ? theme.accent : "#fbeefb" }}>{isFav(current) ? "\u2665 Saved" : "\u2661 Save"}</button>
+            <button onClick={() => shareNote(current.text)} style={{ ...pill, padding: "8px 14px" }}>Send this</button>
+          </div>
+        )}
+
+        {/* the jar */}
+        <div style={{ position: "relative", display: "inline-block", margin: "4px 0 16px" }}>
+          {popHearts > 0 && <Hearts key={popHearts} />}
+          <Jar fill={Math.min(1, state.reasons.length / 20)} shaking={shaking} accent={theme.accent} onClick={draw} />
+          <div style={{ fontSize: 13, opacity: 0.6, marginTop: -8 }}>{state.reasons.length} reasons inside</div>
         </div>
 
         <div><button onClick={draw} style={cta}>Pull a reason {"\uD83D\uDC8c"}</button></div>
 
-        <div style={{display:"flex",gap:10,justifyContent:"center",marginTop:18,flexWrap:"wrap"}}>
-          <button onClick={()=>setView("manage")} style={pill}>{"\u2728"} Fill the jar</button>
+        {/* nav */}
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 18, flexWrap: "wrap" }}>
+          <button onClick={() => setView("manage")} style={pill}>{"\u2728"} Fill the jar</button>
+          <button onClick={() => setView("letter")} style={pill}>{"\uD83D\uDC8C"} Love letter</button>
+          <button onClick={() => setView("history")} style={pill}>{"\uD83D\uDD52"} History</button>
           <button onClick={copy} style={pill}>Share</button>
         </div>
-        <p style={{fontSize:12,opacity:0.45,marginTop:14,lineHeight:1.5,maxWidth:340,marginInline:"auto"}}>The jar saves into the link automatically. Fill it, copy the link, and send it to them.</p>
+
+        {/* theme picker */}
+        <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 16 }}>
+          {THEME_KEYS.map(k => (
+            <button key={k} onClick={() => setState(s => ({ ...s, theme: k }))} title={THEMES[k].name} style={{ width: 26, height: 26, borderRadius: "50%", border: state.theme === k ? "2px solid #fff" : "2px solid rgba(255,255,255,0.3)", background: "linear-gradient(135deg," + THEMES[k].accent + "," + THEMES[k].accent2 + ")", cursor: "pointer" }} />
+          ))}
+        </div>
+
+        <p style={{ fontSize: 12, opacity: 0.45, marginTop: 16, lineHeight: 1.5, maxWidth: 340, marginInline: "auto" }}>The jar, its reasons and your theme save into the link automatically. Fill it, copy the link, and send it to them.</p>
       </div>
-      {toast && <Toast msg={toast}/>}
+      {toast && <Toast msg={toast} />}
     </div>
   );
 }
-ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
 </script>
 </body>
 </html>
